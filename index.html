@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>暗記系クイズ｜家庭基礎・歴総・物理基礎</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    background: #f6f4ef; color: #26241f; line-height: 1.6;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 22px; margin: 8px 0 4px; }
+  .sub { color: #6f6a5e; font-size: 13px; margin-bottom: 20px; }
+  .card {
+    background: #fff; border-radius: 16px; padding: 20px;
+    box-shadow: 0 2px 10px rgba(60,50,20,.08); margin-bottom: 16px;
+  }
+  .subj-btn {
+    display: block; width: 100%; text-align: left; border: 2px solid #e7e1d3;
+    background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 12px;
+    font-size: 17px; font-weight: 700; cursor: pointer; color: #26241f;
+  }
+  .subj-btn small { display: block; font-weight: 400; font-size: 13px; color: #6f6a5e; margin-top: 2px; }
+  .subj-btn:active { background: #faf6ec; }
+  .meta { display: flex; justify-content: space-between; font-size: 13px; color: #6f6a5e; margin-bottom: 8px; }
+  .bar { height: 8px; background: #ece7da; border-radius: 99px; overflow: hidden; margin-bottom: 18px; }
+  .bar > div { height: 100%; background: #d9a441; width: 0%; transition: width .3s; }
+  .qtext { font-size: 18px; font-weight: 700; margin: 4px 0 16px; white-space: pre-wrap; }
+  .choice {
+    display: block; width: 100%; text-align: left; border: 2px solid #e7e1d3; background: #fff;
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; font-size: 16px; cursor: pointer; color: #26241f;
+  }
+  .choice.correct { border-color: #3d9970; background: #e9f7f0; }
+  .choice.wrong { border-color: #d9534f; background: #fdeeec; }
+  .choice:disabled { opacity: 1; }
+  .explain {
+    display: none; background: #faf6ec; border-radius: 12px; padding: 14px 16px;
+    font-size: 14px; margin: 6px 0 14px; white-space: pre-wrap;
+  }
+  .explain.show { display: block; }
+  .explain .verdict { font-weight: 800; font-size: 16px; margin-bottom: 4px; }
+  .next-btn, .primary-btn {
+    display: block; width: 100%; border: none; border-radius: 12px; padding: 15px;
+    font-size: 16px; font-weight: 700; cursor: pointer; background: #26241f; color: #fff;
+  }
+  .next-btn { display: none; }
+  .next-btn.show { display: block; }
+  .ghost-btn {
+    display: block; width: 100%; border: 2px solid #e7e1d3; background: #fff; color: #26241f;
+    border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 10px;
+  }
+  .score { font-size: 40px; font-weight: 800; text-align: center; margin: 6px 0; }
+  .score-sub { text-align: center; color: #6f6a5e; font-size: 14px; margin-bottom: 16px; }
+  .wrong-item { border-top: 1px solid #eee7d6; padding: 12px 0; font-size: 14px; }
+  .wrong-item b { display: block; margin-bottom: 2px; }
+  .wrong-item .ans { color: #3d9970; font-weight: 700; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ホーム -->
+  <div id="home">
+    <h1>暗記系クイズ</h1>
+    <div class="sub">家庭基礎・歴史総合・物理基礎（高1〜高2範囲）／ 1科目15問・4択</div>
+    <button class="subj-btn" data-subj="katei">🏠 家庭基礎<small>食・衣・住・家族・消費者生活</small></button>
+    <button class="subj-btn" data-subj="rekishi">🌏 歴史総合<small>近現代史・世界の動きと日本</small></button>
+    <button class="subj-btn" data-subj="butsuri">🍎 物理基礎<small>運動・エネルギー・波・電気</small></button>
+    <button class="subj-btn" data-subj="all">🎲 3科目ミックス<small>全45問からランダム15問</small></button>
+  </div>
+
+  <!-- クイズ -->
+  <div id="quiz" class="hidden">
+    <div class="card">
+      <div class="meta"><span id="q-subj"></span><span id="q-count"></span></div>
+      <div class="bar"><div id="q-bar"></div></div>
+      <div class="qtext" id="q-text"></div>
+      <div id="q-choices"></div>
+      <div class="explain" id="q-explain"></div>
+      <button class="next-btn" id="q-next">次の問題へ</button>
+    </div>
+    <button class="ghost-btn" id="q-quit">やめてホームへ戻る</button>
+  </div>
+
+  <!-- 結果 -->
+  <div id="result" class="hidden">
+    <div class="card">
+      <div class="score" id="r-score"></div>
+      <div class="score-sub" id="r-sub"></div>
+      <button class="primary-btn" id="r-retry-wrong">間違えた問題だけ復習する</button>
+      <button class="ghost-btn" id="r-home">ホームへ戻る</button>
+    </div>
+    <div class="card" id="r-wrong-card">
+      <div style="font-weight:800;margin-bottom:6px;">間違えた問題</div>
+      <div id="r-wrong"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const BANKS = {
+katei: { name: "家庭基礎", qs: [
+  { q: "五大栄養素の組み合わせとして正しいものはどれ？", c: ["糖質・脂質・タンパク質・無機質・ビタミン", "糖質・脂質・食物繊維・水分・ビタミン", "タンパク質・脂質・水分・無機質・酵素", "糖質・タンパク質・ビタミン・水分・食物繊維"], a: 0, e: "五大栄養素は糖質・脂質・タンパク質・無機質（ミネラル）・ビタミン。食物繊維や水分は栄養素には数えないのがポイント。" },
+  { q: "「消費期限」と「賞味期限」の説明として正しいものはどれ？", c: ["消費期限はおいしく食べられる期限", "賞味期限は安全に食べられる期限", "消費期限は安全に食べられる期限、賞味期限はおいしく食べられる期限", "どちらも同じ意味"], a: 2, e: "消費期限＝安全の期限（弁当・惣菜など傷みやすい食品）。賞味期限＝品質（おいしさ）の期限。順番を逆に覚えないように。" },
+  { q: "食品表示で、アレルギー表示が義務付けられている「特定原材料」は何品目？（2023年改正後）", c: ["7品目", "8品目", "21品目", "28品目"], a: 1, e: "特定原材料は8品目：卵・乳・小麦・そば・落花生・えび・かに・くるみ（くるみが追加されて8つになった）。表示推奨は20品目で、合わせて28品目。" },
+  { q: "訪問販売で契約した場合、クーリング・オフができる期間は？", c: ["契約書を受け取った日から8日間", "契約した日から30日間", "商品が届いた日から14日間", "クーリング・オフはできない"], a: 0, e: "クーリング・オフは訪問販売・電話勧誘販売などで8日間（マルチ商法などは20日間）。起算日は「契約書面を受け取った日」。" },
+  { q: "クレジットカードの買い物で、消費者が代金を後払いできるのはなぜ？", c: ["販売店が立て替えているから", "クレジット会社が販売店に立て替え払いする三者間契約だから", "国が保証しているから", "銀行が無利子で貸すから"], a: 1, e: "クレジットは消費者・販売店・クレジット会社の三者間契約。会社が代金を立て替え、消費者は後で会社に支払う仕組み。" },
+  { q: "介護保険制度で、第1号被保険者（保険料を納め、原則としてサービスを受けられる）のは何歳以上？", c: ["40歳以上", "60歳以上", "65歳以上", "75歳以上"], a: 2, e: "第1号被保険者は65歳以上。第2号は40〜64歳で、保険料は40歳から納める。サービス利用は原則65歳から（第2号は特定疾病のみ）。" },
+  { q: "BMIの計算式として正しいものはどれ？", c: ["体重(kg) ÷ 身長(cm)", "体重(kg) ÷ 身長(m) ÷ 身長(m)", "身長(m) ÷ 体重(kg)", "体重(kg) × 身長(m)"], a: 1, e: "BMI＝体重(kg)÷身長(m)²。日本では18.5未満が低体重、18.5〜25未満が普通体重、25以上が肥満。" },
+  { q: "食事バランスガイドの絵で、主食・副菜・主菜などが描かれている形はどれ？", c: ["ピラミッド", "コマ", "円グラフ", "階段"], a: 1, e: "食事バランスガイドは「コマ」の形。回転（運動）で回り続けるイメージと、ひも部分が水分（水・お茶）を表す。" },
+  { q: "洗濯表示で「桶に×印」の記号が意味するものはどれ？", c: ["家庭洗濯ができない", "漂白できない", "水洗いのみ可", "脱水できない"], a: 0, e: "洗濯桶に×＝家庭での洗濯不可（クリーニング店へ）。桶の中の数字は水温の上限を表す。" },
+  { q: "住まいの「結露」を防ぐ対策として最も適切なものはどれ？", c: ["室内の湿度を上げる", "換気をして湿気を外に出す", "窓を二重に密閉し続ける", "室温を下げる"], a: 1, e: "結露は暖かく湿った空気が冷たい面で冷やされて起きる。換気で湿気を逃がすのが基本対策。断熱で表面温度を上げるのも有効。" },
+  { q: "3Rの優先順位として正しい並びはどれ？", c: ["リサイクル→リユース→リデュース", "リデュース→リユース→リサイクル", "リユース→リデュース→リサイクル", "どれも同じ優先度"], a: 1, e: "3Rは リデュース（減らす）→リユース（再使用）→リサイクル（再資源化）の順。まず「出さない・減らす」が最優先。" },
+  { q: "乳児期の発達の順序として正しいものはどれ？", c: ["つかまり立ち→首がすわる→寝返り", "首がすわる→寝返り→お座り→つかまり立ち", "お座り→首がすわる→はいはい", "寝返り→首がすわる→お座り"], a: 1, e: "運動発達は頭から足の方向へ進む：首がすわる（3〜4か月）→寝返り（5〜6か月）→お座り→はいはい→つかまり立ち（9〜10か月頃）。" },
+  { q: "高齢者の住まいのバリアフリー改修として適切でないものはどれ？", c: ["段差をなくす", "手すりを付ける", "廊下や出入口の幅を狭くする", "滑りにくい床材にする"], a: 2, e: "車椅子や歩行の安全のため、廊下・出入口は「広く」するのが正解。段差解消・手すり・滑りにくい床が三本柱。" },
+  { q: "基礎代謝の説明として正しいものはどれ？", c: ["運動したときに消費するエネルギー", "生命維持のために最低限必要なエネルギー", "食事で摂るエネルギーの総量", "体温を上げるためだけのエネルギー"], a: 1, e: "基礎代謝は、安静にしていても呼吸・心臓・体温維持など生命維持に使われるエネルギー。1日の消費エネルギーの約6割を占める。" },
+  { q: "「核家族」の説明として正しいものはどれ？", c: ["三世代が同居する家族", "夫婦と未婚の子ども、または夫婦のみ・ひとり親と子どもからなる家族", "血縁のない人が集まる家族", "親戚全員で暮らす家族"], a: 1, e: "核家族＝夫婦のみ／夫婦と未婚の子／ひとり親と未婚の子。祖父母と同居する形は三世代家族（拡大家族）側。" }
+]},
+rekishi: { name: "歴史総合", qs: [
+  { q: "18世紀後半にイギリスで始まった産業革命の中心となった動力はどれ？", c: ["電気", "蒸気機関", "内燃機関", "原子力"], a: 1, e: "ワットが改良した蒸気機関が動力の中心。綿工業から始まり、工場制機械工業が広がった。" },
+  { q: "1789年に始まったフランス革命で採択された宣言はどれ？", c: ["独立宣言", "人権宣言", "権利の章典", "奴隷解放宣言"], a: 1, e: "1789年の人権宣言（人間と市民の権利の宣言）。自由・平等・国民主権をうたった。アメリカ独立宣言は1776年。" },
+  { q: "第一次世界大戦の引き金となった事件はどれ？", c: ["サラエボ事件", "盧溝橋事件", "真珠湾攻撃", "五・四運動"], a: 0, e: "1914年、オーストリア皇位継承者夫妻がサラエボで暗殺された事件が開戦のきっかけ。同盟と協商の対立が背景。" },
+  { q: "1917年のロシア革命で政権を握ったレーニンの党はどれ？", c: ["メンシェヴィキ", "ボリシェヴィキ", "社会革命党", "立憲民主党"], a: 1, e: "ボリシェヴィキ（後の共産党）が十一月革命（十月革命）で政権を掌握。1922年にソ連が成立した。" },
+  { q: "1929年にアメリカで始まった世界恐慌への対応として、ルーズベルトが進めた政策はどれ？", c: ["ニューディール政策", "マーシャル・プラン", "ドッジ・ライン", "ブロック経済"], a: 0, e: "ニューディール（新規まき直し）政策：公共事業で雇用を作り、政府が経済に積極介入した。" },
+  { q: "第二次世界大戦が始まったのは何年？", c: ["1937年", "1939年", "1941年", "1945年"], a: 1, e: "1939年9月、ドイツのポーランド侵攻で開戦。太平洋戦争の開始（真珠湾）は1941年と区別して覚える。" },
+  { q: "第二次世界大戦後に成立した国際連合の本部がある都市はどれ？", c: ["ジュネーブ", "パリ", "ニューヨーク", "ロンドン"], a: 2, e: "国連本部はニューヨーク。国際連盟（戦前）の本部ジュネーブと混同しやすいので注意。" },
+  { q: "冷戦の始まりを象徴する、1947年のアメリカ大統領トルーマンの演説で示された方針はどれ？", c: ["モンロー主義", "封じ込め政策（トルーマン・ドクトリン）", "門戸開放政策", "平和十原則"], a: 1, e: "トルーマン・ドクトリン＝共産主義の拡大を封じ込める方針。これを受けてマーシャル・プラン（西欧復興援助）も出された。" },
+  { q: "1868年の明治維新後、新政府が進めた富国強兵のもとで育成に力を入れた政策はどれ？", c: ["鎖国", "殖産興業", "楽市・楽座", "参勤交代"], a: 1, e: "殖産興業＝官営模範工場（富岡製糸場など）を中心に近代産業を育てる政策。富国強兵の経済面。" },
+  { q: "1889年に発布された大日本帝国憲法で、主権者は誰とされた？", c: ["国民", "天皇", "内閣総理大臣", "議会"], a: 1, e: "大日本帝国憲法は天皇主権（天皇が統治権を総攬）。欽定憲法で、国民は「臣民」とされた。日本国憲法の国民主権と対比で頻出。" },
+  { q: "日清戦争（1894〜95）の講和条約はどれ？", c: ["ポーツマス条約", "下関条約", "天津条約", "日清修好条規"], a: 1, e: "下関条約：遼東半島・台湾の割譲と賠償金2億両。日露戦争の講和がポーツマス条約（賠償金なし）と対で覚える。" },
+  { q: "1945年の第二次世界大戦終結後、日本の民主化を進めた占領組織はどれ？", c: ["国際連盟", "GHQ（連合国軍総司令部）", "国連軍", "東亜新秩序"], a: 1, e: "GHQ（司令長官マッカーサー）が農地改革・財閥解体・女性参政権などの改革を指令した。" },
+  { q: "1955年から1973年頃まで続いた日本の高度経済成長期に開催された国際イベントの組み合わせはどれ？", c: ["東京オリンピック（1964）と大阪万博（1970）", "長野オリンピックと愛知万博", "東京オリンピック（2020）と札幌万博", "日韓ワールドカップと大阪万博"], a: 0, e: "1964年東京五輪・1970年大阪万博は高度成長の象徴。1973年の石油危機（オイルショック）で成長期は終わる。" },
+  { q: "19世紀末〜20世紀初め、列強が植民地獲得を競った動きを何という？", c: ["啓蒙主義", "帝国主義", "社会主義", "重商主義"], a: 1, e: "帝国主義＝原料・市場・投資先を求めて植民地を拡大した段階。アフリカ分割やアジア進出が進み、世界大戦の背景になった。" },
+  { q: "1962年にアメリカとソ連が核戦争の瀬戸際まで対立した事件はどれ？", c: ["朝鮮戦争", "キューバ危機", "ベトナム戦争", "湾岸戦争"], a: 1, e: "キューバ危機：ソ連がキューバに核ミサイル基地を建設し米ソが対立。回避後、米ソ間にホットラインが設けられた。" }
+]},
+butsuri: { name: "物理基礎", qs: [
+  { q: "重力加速度の大きさはおよそいくつ？", c: ["9.8 m/s", "9.8 m/s²", "98 m/s²", "1.0 m/s²"], a: 1, e: "重力加速度 g ≒ 9.8 m/s²（地表付近）。単位は「毎秒毎秒」＝加速度の単位 m/s²。" },
+  { q: "初速度0で自由落下する物体が、2秒後に落下した距離はおよそ何m？（g=9.8m/s²）", c: ["9.8 m", "19.6 m", "29.4 m", "39.2 m"], a: 1, e: "落下距離 y＝(1/2)gt²＝0.5×9.8×2²＝19.6m。速さは v＝gt＝19.6m/s になる。" },
+  { q: "v-tグラフ（横軸：時間、縦軸：速さ）で、グラフと横軸に囲まれた面積が表すものはどれ？", c: ["加速度", "移動距離（変位）", "力の大きさ", "質量"], a: 1, e: "v-tグラフの面積＝移動距離。傾き＝加速度。この2つはセットで頻出。" },
+  { q: "質量2kgの物体に、大きさ10Nの力を加えたときの加速度は？", c: ["5 m/s²", "10 m/s²", "20 m/s²", "0.2 m/s²"], a: 0, e: "運動方程式 F＝ma より a＝F/m＝10/2＝5 m/s²。" },
+  { q: "「物体は外から力を受けなければ、静止または等速直線運動を続ける」という法則はどれ？", c: ["作用・反作用の法則", "慣性の法則", "運動方程式", "エネルギー保存則"], a: 1, e: "慣性の法則（運動の第1法則）。電車が急ブレーキで体が前に倒れるのは慣性の例。" },
+  { q: "AがBに力を加えると、BもAに同じ大きさで反対向きの力を返す。この法則はどれ？", c: ["慣性の法則", "作用・反作用の法則", "フックの法則", "パスカルの原理"], a: 1, e: "作用・反作用の法則（第3法則）。2つの力は別の物体に働くので、つり合いの力とは別物。" },
+  { q: "質量3kg、速さ4m/sで運動する物体の運動エネルギーは何J？", c: ["12 J", "24 J", "48 J", "6 J"], a: 1, e: "運動エネルギー K＝(1/2)mv²＝0.5×3×16＝24J。速さが2倍になるとエネルギーは4倍になるのが注意点。" },
+  { q: "地上から高さ5mの位置にある質量2kgの物体がもつ重力による位置エネルギーはおよそ何J？（g=9.8m/s²）", c: ["49 J", "98 J", "10 J", "196 J"], a: 1, e: "位置エネルギー U＝mgh＝2×9.8×5＝98J。基準面の取り方で値は変わる。" },
+  { q: "力学的エネルギー保存の法則が成り立つのは、どんな力が仕事をする場合？", c: ["摩擦力が仕事をする場合", "重力や弾性力のような保存力のみが仕事をする場合", "あらゆる力が仕事をする場合", "人が力を加える場合"], a: 1, e: "保存力（重力・弾性力）だけが仕事をするとき、運動エネルギー＋位置エネルギーは一定。摩擦があると熱に変わって減る。" },
+  { q: "水100gを温度10℃上げるのに必要な熱量はおよそ何J？（水の比熱 4.2 J/(g・K)）", c: ["420 J", "4,200 J", "42,000 J", "42 J"], a: 1, e: "熱量 Q＝mcΔT＝100×4.2×10＝4,200J。比熱は「1gを1K上げる熱量」。" },
+  { q: "振動数50Hz、波長6.8mの波の速さは何m/s？", c: ["約7.4 m/s", "約43 m/s", "340 m/s", "680 m/s"], a: 2, e: "波の速さ v＝fλ＝50×6.8＝340m/s。ちょうど空気中の音速と同じ値になる。" },
+  { q: "空気中での音の速さはおよそ何m/s？（気温15℃程度）", c: ["150 m/s", "340 m/s", "1,500 m/s", "300,000 m/s"], a: 1, e: "音速は約340m/s（温度で変化）。水中の音速は約1,500m/s、光速は約3億m/sと桁を区別する。" },
+  { q: "抵抗に12Vの電圧をかけると2Aの電流が流れた。抵抗の大きさは何Ω？", c: ["6 Ω", "24 Ω", "0.17 Ω", "14 Ω"], a: 0, e: "オームの法則 V＝IR より R＝V/I＝12/2＝6Ω。" },
+  { q: "100Vの電圧で2Aの電流が流れる電気器具の消費電力は何W？", c: ["50 W", "102 W", "200 W", "0.02 W"], a: 2, e: "電力 P＝VI＝100×2＝200W。電力量は P×時間（Wh）で表す。" },
+  { q: "抵抗を直列につなぐと、合成抵抗はどうなる？", c: ["各抵抗より小さくなる", "各抵抗の和になる", "一番大きい抵抗と等しくなる", "変わらない"], a: 1, e: "直列は R＝R₁＋R₂（大きくなる）。並列は逆数の和で、各抵抗より小さくなる。対比で覚える。" }
+]}
+};
+
+let current = [];
+let idx = 0, score = 0, wrong = [], mode = "normal";
+
+function shuffle(a) {
+  const arr = a.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function startQuiz(list, label) {
+  current = list.map(item => {
+    const order = shuffle(item.q.c.map((_, i) => i));
+    return {
+      subj: item.subj, q: item.q.q, e: item.q.e,
+      choices: order.map(i => item.q.c[i]),
+      answer: order.indexOf(item.q.a)
+    };
+  });
+  idx = 0; score = 0; wrong = [];
+  document.getElementById("q-subj").textContent = label;
+  show("quiz");
+  renderQ();
+}
+
+function renderQ() {
+  const item = current[idx];
+  document.getElementById("q-count").textContent = (idx + 1) + " / " + current.length + "問";
+  document.getElementById("q-bar").style.width = (idx / current.length * 100) + "%";
+  document.getElementById("q-text").textContent = item.q;
+  const box = document.getElementById("q-choices");
+  box.innerHTML = "";
+  item.choices.forEach((text, i) => {
+    const b = document.createElement("button");
+    b.className = "choice";
+    b.textContent = ["１","２","３","４"][i] + ". " + text;
+    b.onclick = () => answer(i);
+    box.appendChild(b);
+  });
+  const ex = document.getElementById("q-explain");
+  ex.className = "explain";
+  ex.innerHTML = "";
+  const nx = document.getElementById("q-next");
+  nx.className = "next-btn";
+  nx.textContent = (idx === current.length - 1) ? "結果を見る" : "次の問題へ";
+}
+
+function answer(i) {
+  const item = current[idx];
+  const buttons = document.querySelectorAll(".choice");
+  buttons.forEach(b => b.disabled = true);
+  buttons[item.answer].classList.add("correct");
+  const ex = document.getElementById("q-explain");
+  if (i === item.answer) {
+    score++;
+    ex.innerHTML = '<div class="verdict" style="color:#3d9970;">⭕ 正解！</div>' + item.e;
+  } else {
+    buttons[i].classList.add("wrong");
+    wrong.push(item);
+    ex.innerHTML = '<div class="verdict" style="color:#d9534f;">❌ 不正解… 正解は「' + item.choices[item.answer] + '」</div>' + item.e;
+  }
+  ex.classList.add("show");
+  document.getElementById("q-next").classList.add("show");
+}
+
+document.getElementById("q-next").onclick = () => {
+  idx++;
+  if (idx >= current.length) showResult();
+  else renderQ();
+};
+document.getElementById("q-quit").onclick = () => show("home");
+
+function showResult() {
+  show("result");
+  document.getElementById("r-score").textContent = score + " / " + current.length;
+  const pct = Math.round(score / current.length * 100);
+  document.getElementById("r-sub").textContent =
+    pct === 100 ? "全問正解！すごい 🎉" :
+    pct >= 80 ? "よくできてる！あと少し 💪" :
+    pct >= 50 ? "半分超え。間違いの復習で伸びるよ 📈" :
+    "まずは間違えた問題の復習から始めよう 🌱";
+  const w = document.getElementById("r-wrong");
+  const retryBtn = document.getElementById("r-retry-wrong");
+  if (wrong.length === 0) {
+    document.getElementById("r-wrong-card").classList.add("hidden");
+    retryBtn.classList.add("hidden");
+  } else {
+    document.getElementById("r-wrong-card").classList.remove("hidden");
+    retryBtn.classList.remove("hidden");
+    w.innerHTML = "";
+    wrong.forEach(item => {
+      const d = document.createElement("div");
+      d.className = "wrong-item";
+      d.innerHTML = "<b>Q. " + escapeHtml(item.q) + "</b>正解：<span class='ans'>" + escapeHtml(item.choices[item.answer]) + "</span><br>" + escapeHtml(item.e);
+      w.appendChild(d);
+    });
+  }
+}
+
+document.getElementById("r-retry-wrong").onclick = () => {
+  const list = wrong.map(item => ({
+    subj: item.subj,
+    q: { q: item.q, c: item.choices, a: item.answer, e: item.e }
+  }));
+  mode = "review";
+  startQuiz(list, "復習モード");
+};
+document.getElementById("r-home").onclick = () => show("home");
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function show(id) {
+  ["home", "quiz", "result"].forEach(x => {
+    document.getElementById(x).classList.toggle("hidden", x !== id);
+  });
+  window.scrollTo(0, 0);
+}
+
+document.querySelectorAll(".subj-btn").forEach(btn => {
+  btn.onclick = () => {
+    const key = btn.dataset.subj;
+    mode = "normal";
+    if (key === "all") {
+      const all = [];
+      Object.keys(BANKS).forEach(k => BANKS[k].qs.forEach(q => all.push({ subj: BANKS[k].name, q })));
+      startQuiz(shuffle(all).slice(0, 15), "3科目ミックス");
+    } else {
+      const bank = BANKS[key];
+      startQuiz(bank.qs.map(q => ({ subj: bank.name, q })), bank.name);
+    }
+  };
+});
+</script>
+</body>
+</html>
