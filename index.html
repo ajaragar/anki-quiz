@@ -53,6 +53,7 @@ h1.title::after{content:'';display:block;background:var(--accent);width:46%;heig
 .zjudge.hidden{display:none}
 .zjudge button{margin:0}
 .pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.pad.hidden{display:none}
 .pad button{margin:0;min-height:46px;font-size:16px;padding:4px}
 .symchip{display:inline-block;width:auto;min-height:36px;padding:2px 10px;margin:2px;border:2.6px solid var(--ink);border-radius:10px;background:var(--bg);font-weight:800;font-size:17px;box-shadow:1px 2px var(--ink)}
 .eq{font-size:21px;font-weight:800;letter-spacing:1px;margin:6px 0}
@@ -61,6 +62,25 @@ h1.title::after{content:'';display:block;background:var(--accent);width:46%;heig
 #zoom.hidden{display:none}
 #zoom{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;box-sizing:border-box}
 #zoom img{max-width:100%;max-height:82vh;border-radius:8px}
+#cpop.hidden{display:none}
+#cpop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:55;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+#cpop .cpop-card{background:#fffdf6;border:3px solid var(--ink);border-radius:16px;padding:18px 16px;width:min(100%,340px);text-align:center;box-sizing:border-box}
+.cpop-line{font-size:17px;font-weight:800;margin:8px 0 14px;word-break:break-all}
+.ritem{border:2px solid var(--ink);border-radius:10px;padding:8px 10px;margin:6px 0;background:#fff}
+.ritem.bad{background:#ffe3e3;border-color:#c0392b}
+.ritem .rl{font-size:12px;color:#555}
+.ritem .rv{font-size:16px;font-weight:700;word-break:break-all}
+@media (max-height:700px){
+#kr-cat{width:56px}
+#cpop-cat{width:80px}
+#cpop .cpop-card{padding:12px 14px}
+.cpop-line{font-size:16px;margin:6px 0 10px}
+.ritem{padding:3px 8px;margin:3px 0}
+.ritem .rv{font-size:15px}
+#calcresult .card{padding:10px 12px}
+#kr-body .zjudge{margin-top:8px}
+#kr-body .zjudge button{min-height:42px}
+}
 .hq{margin-top:14px}
 #tabbar.hidden{display:none}
 #tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,440px);background:#fffdf6;border-top:3px solid var(--ink);display:flex;gap:2px;padding:8px 7px calc(9px + env(safe-area-inset-bottom));z-index:30;box-sizing:border-box}
@@ -298,6 +318,13 @@ body.tabbing .wrap{padding-bottom:104px}
 </div>
 <button id="k-back">もどる</button>
 </div>
+<div id="calcresult" class="hidden">
+<div class="card">
+<div class="b1-cat small" id="kr-cat" data-cat="white" data-pose="think"></div>
+<div style="font-weight:800;font-size:19px">ここを見直そう</div>
+<div id="kr-body"></div>
+</div>
+</div>
 
 <div id="dict" class="hidden">
 <div class="card">
@@ -395,6 +422,15 @@ body.tabbing .wrap{padding-bottom:104px}
 <button id="zoom-close" style="width:auto;padding:8px 22px;min-height:44px">閉じる</button>
 </div>
 
+<div id="cpop" class="hidden">
+<div class="cpop-card">
+<div class="b1-cat small" id="cpop-cat" data-cat="white" data-pose="cheer"></div>
+<div style="font-weight:800;font-size:20px">正解！できたね！</div>
+<div class="cpop-line" id="cpop-line"></div>
+<button class="primary" id="cpop-next">次の問題</button>
+</div>
+</div>
+
 <div id="mistakes" class="hidden"><div id="book" class="card"></div></div>
 <div id="rvplay" class="card hidden"></div>
 
@@ -427,7 +463,7 @@ let clozeP = null, clozeHidden = new Set(), clozeJudged = {}, clozeWrong = [], c
 let shownLessons = new Set(), sessionHide = false, isRetrySession = false;
 let lastNextAt = 0, lastCardAt = 0;
 let sessionKind = null, pendingAdvance = false, sessionOrigin = "home";
-const SESSION_KEY = "anki-quiz-session"; // 本セッション用（本番専用キー）
+const SESSION_KEY = "anki-quiz-session"; // 本セッション用（従来キーと同一＝移行不要）
 const SESSION_KEY_QUICK = "anki-quiz-session-quick"; // ホーム単発練習用
 let sessionSlot = "main", sessionOrders = {}, sessionRevealedIds = [];
 let endless = null; // {kind, mode, subject, unit, queue:[id], answered, seen:[id]} 1問ずつ続ける方式の状態
@@ -517,7 +553,7 @@ function loadSavedSession(slot){ try{ return JSON.parse(localStorage.getItem(slo
 const $ = (id) => document.getElementById(id);
 function persist(){ QuizCore.saveState(localStorage, state);}
 const TAB_PANELS = ["home","tab-study","tab-review","tab-records","tab-settings"];
-const SESSION_SCREENS = ["lesson","quiz","cards","cloze","mistakes","rvplay","calc","dict","history","result","addq","prevq"];
+const SESSION_SCREENS = ["lesson","quiz","cards","cloze","mistakes","rvplay","calc","calcresult","dict","history","result","addq","prevq"];
 let lastTab = "home";
 function show(id){
 const isTab = TAB_PANELS.includes(id);
@@ -1272,6 +1308,7 @@ $("btn-prevq2").addEventListener("click", ()=>openPersonalReview());
 
 /* ===== 物理 計算練習・公式辞典 ===== */
 const SYMBOL_READ = {"E":"イー","m":"エム","g":"ジー","h":"エイチ","s":"エス","v":"ブイ","v₀":"ブイゼロ","t":"ティー","a":"エー","F":"エフ","W":"ダブリュー","K":"ケー","Q":"キュー","c":"シー","ΔT":"デルタティー","f":"エフ","λ":"ラムダ","n":"エヌ","L":"エル","I":"アイ","V":"ブイ","R":"アール","P":"ピー"};
+const UNIT_MEANING = {"m/s":"速さ","m/s²":"加速度","N":"力","J":"仕事・エネルギー","Hz":"振動数","A":"電流","V":"電圧","Ω":"電気抵抗","W":"仕事率・電力","kg":"質量","m":"長さ","s":"時間","J/(g·K)":"比熱"};
 const UNIT_READ = {"m/s":"メートル毎秒","m/s²":"メートル毎秒毎秒","kg":"キログラム","g":"グラム","m":"メートル","J":"ジュール","s":"秒","N":"ニュートン","Hz":"ヘルツ","K":"ケルビン","J/(g·K)":"ジュール毎グラム毎ケルビン","A":"アンペア","V":"ボルト","Ω":"オーム","W":"ワット","なし":"単位なし"};
 let calcIdx = 0, calcField = "k-expr", calcLocked = false, calcGuided = true;
 function calcGroups(){ const g = []; const seen = new Map(); for(const s of STEPS){ if(!seen.has(s.title)){ seen.set(s.title, []); g.push({ title: s.title, items: seen.get(s.title) }); } seen.get(s.title).push(s); } return g; }
@@ -1291,6 +1328,78 @@ container.appendChild(b); rest = rest.slice(hit.length);
 } else { container.appendChild(document.createTextNode(rest[0])); rest = rest.slice(1); }
 }
 }
+function fmtCalcNum(v){ return String(Number(Number(v).toPrecision(8))); }
+function calcReasonList(step, g, inputs){
+const out = [];
+const typed = Number(String(inputs.ans).normalize("NFKC").replaceAll("−", "-"));
+const sameVal = Number.isFinite(typed) && Math.abs(typed - g.value) < 1e-9;
+if(!g.fit && !g.ansOk){
+if(sameVal) out.push("式と答えの数値は合っているよ。間違いは式の立て方（使う数字や公式）にあるよ");
+else out.push(`式の値（${fmtCalcNum(g.value)}）と入れた答え（${fmtCalcNum(typed)}）が合っていないよ。計算ミスがないか確認してね`);
+} else if(!g.fit && g.ansOk){
+out.push(`答えの数値は合っているよ。でも式の値が ${fmtCalcNum(g.value)} になったから、式の立て方を見直そう`);
+} else if(g.fit && !g.ansOk){
+out.push(`式の計算結果は ${fmtCalcNum(g.value)} だよ。答えの数値がちがっているよ`);
+}
+if(!g.unitOk){
+out.push(step.unitReason || `単位は「${step.unit}」だよ`);
+const m = UNIT_MEANING[inputs.unit];
+if(m) out.push(`選んだ「${inputs.unit}」は${m}の単位だよ`);
+}
+return out;
+}
+function buildCalcWrong(container, cfg){
+const { step, g, inputs, problem, nextLabel, onRetry, onNext } = cfg;
+const prob = document.createElement("p"); prob.style.fontWeight = "700"; prob.textContent = problem; container.appendChild(prob);
+const mine = document.createElement("div"); mine.style.fontWeight = "800"; mine.style.marginTop = "8px"; mine.textContent = "自分の答え"; container.appendChild(mine);
+const mk = (label, val, st)=>{
+const d = document.createElement("div"); d.className = "ritem" + (st === "bad" ? " bad" : "");
+const l = document.createElement("div"); l.className = "rl"; l.textContent = label + (st === "ok" ? " ✓" : st === "bad" ? " ← ここがちがう" : "（式とは合っている）");
+const v = document.createElement("div"); v.className = "rv"; v.textContent = val;
+d.appendChild(l); d.appendChild(v); container.appendChild(d);
+};
+const typedN = Number(String(inputs.ans).normalize("NFKC").replaceAll("−", "-"));
+const ansMid = !g.ansOk && Number.isFinite(typedN) && Math.abs(typedN - g.value) < 1e-9;
+mk("計算式", inputs.expr, g.fit ? "ok" : "bad");
+mk("答えの数値", inputs.ans, g.ansOk ? "ok" : ansMid ? "mid" : "bad");
+mk("単位", inputs.unit, g.unitOk ? "ok" : "bad");
+const corr = document.createElement("div"); corr.className = "ritem"; corr.style.marginTop = "10px";
+const cl = document.createElement("div"); cl.className = "rl"; cl.textContent = "正解";
+const cv = document.createElement("div"); cv.className = "rv"; cv.textContent = `${fmtCalcNum(step.answer)} ${step.unit}`;
+corr.appendChild(cl); corr.appendChild(cv); container.appendChild(corr);
+for(const r of calcReasonList(step, g, inputs)){ const p = document.createElement("p"); p.style.margin = "6px 0"; p.textContent = r; container.appendChild(p); }
+const det = document.createElement("details"); det.style.marginTop = "8px";
+const sum = document.createElement("summary"); sum.textContent = "解き方を見る"; det.appendChild(sum);
+const fb = document.createElement("div"); fb.innerHTML = "<b>公式</b><br>"; fb.appendChild(document.createTextNode(step.formula)); det.appendChild(fb);
+const sb = document.createElement("div"); sb.style.marginTop = "6px"; sb.innerHTML = "<b>代入の例</b><br>"; sb.appendChild(document.createTextNode(`${step.expression} ＝ ${fmtCalcNum(step.answer)} ${step.unit}`)); det.appendChild(sb);
+container.appendChild(det);
+const row = document.createElement("div"); row.className = "zjudge"; row.style.marginTop = "12px";
+const rb = document.createElement("button"); rb.textContent = "解き直す"; rb.addEventListener("click", onRetry);
+const nb = document.createElement("button"); nb.className = "primary"; nb.textContent = nextLabel; nb.addEventListener("click", onNext);
+row.appendChild(rb); row.appendChild(nb); container.appendChild(row);
+}
+function showCalcWrong(step, g, inputs){
+const body = $("kr-body"); body.innerHTML = "";
+buildCalcWrong(body, { step, g, inputs, problem: $("k-problem").textContent,
+nextLabel: calcIdx === STEPS.length - 1 ? "おわる" : "次の問題",
+onRetry: ()=>openCalc(calcIdx),
+onNext: ()=>{ if(calcIdx < STEPS.length - 1) openCalc(calcIdx + 1); else show(lastTab); } });
+setCatPose($("kr-cat"), "think");
+show("calcresult");
+}
+let cpopNextFn = null;
+function showCalcPop(line, nextLabel, onNext){
+$("cpop-line").textContent = line;
+$("cpop-next").textContent = nextLabel;
+setCatPose($("cpop-cat"), "cheer");
+cpopNextFn = onNext;
+$("cpop").classList.remove("hidden");
+}
+$("cpop-next").addEventListener("click", ()=>{ $("cpop").classList.add("hidden"); const fn = cpopNextFn; cpopNextFn = null; if(fn) fn(); });
+function hideCalcInputs(){
+for(const id of ["k-step1","k-step2","k-pad","k-tostep2","k-step2-actions","k-guide","k-guide-btn"]) $(id).classList.add("hidden");
+$("k-group").disabled = true; $("k-q").disabled = true;
+}
 function openCalc(idx){
 if(!STEPS){ alert("計算データが読み込めていません"); return; }
 calcIdx = idx; calcLocked = false; calcField = "k-expr";
@@ -1309,6 +1418,9 @@ $("k-meaning").innerHTML = ""; if(step.symbols[0]) $("k-formula").querySelector(
 $("k-tip").textContent = "数字の選び方: " + step.tip;
 const UNIT_LIST = ["m/s","N","J","Hz","A","W","kg","m/s²","V","Ω","m","s"];
 $("k-unit").innerHTML = '<option value="">選ぶ</option>' + [...new Set([...UNIT_LIST, ...STEPS.map(s=>s.unit)])].map(u=>`<option>${u}</option>`).join("");
+$("cpop").classList.add("hidden"); cpopNextFn = null;
+$("k-guide-btn").classList.remove("hidden"); $("k-pad").classList.remove("hidden");
+$("k-group").disabled = $("k-q").disabled = false;
 $("k-expr").value = ""; $("k-ans").value = ""; $("k-unit").value = "";
 $("k-expr").disabled = $("k-ans").disabled = $("k-unit").disabled = false;
 $("k-feedback").innerHTML = ""; $("k-after").classList.add("hidden");
@@ -1361,12 +1473,20 @@ if(g.status === "invalid"){
 f.textContent = g.reason === "parse" ? "式の数字・記号・かっこを確認しよう。0では割れないよ。" : g.reason === "no-ops" ? "答えだけでなく、使った数字と計算記号を入れてね。" : "答えの数値と単位も入れてね。";
 return;
 }
-QuizCore.recordCalcResult(state, step, g, { expr: $("k-expr").value, ans: $("k-ans").value, unit: $("k-unit").value }); persist();
+const inputs = { expr: $("k-expr").value, ans: $("k-ans").value, unit: $("k-unit").value };
+QuizCore.recordCalcResult(state, step, g, inputs); persist();
 calcLocked = true; $("k-expr").disabled = $("k-ans").disabled = $("k-unit").disabled = true;
+if(g.status === "correct"){
+hideCalcInputs();
+showCalcPop(`${inputs.expr} ＝ ${inputs.ans} ${inputs.unit}`, calcIdx === STEPS.length - 1 ? "おわる" : "次の問題", ()=>{ if(calcIdx < STEPS.length - 1) openCalc(calcIdx + 1); else show(lastTab); });
+return;
+}
+if(g.status === "wrong"){ showCalcWrong(step, g, inputs); return; }
+// hold（別解保留）は従来どおり画面内に表示する
 const line = (ok, label, ng) => `${ok ? "✓" : "△"} ${label}${ok ? "" : " " + ng}`;
 f.innerHTML = "";
 const h = document.createElement("div"); h.style.fontWeight = "800"; h.style.fontSize = "17px";
-h.textContent = g.status === "correct" ? "できた！" : g.status === "hold" ? "値は一致！ 式を見比べよう" : "ここを見直そう";
+h.textContent = "値は一致！ 式を見比べよう";
 f.appendChild(h);
 const lines = document.createElement("div");
 lines.innerHTML = [line(g.fit, "式の値が一致", "式の値は " + Number(g.value.toPrecision(8))), line(g.ansOk, "答え", "答えの数値"), line(g.unitOk, "単位", "単位は " + step.unit)].join("<br>");
@@ -1375,16 +1495,13 @@ const tip = document.createElement("p"); tip.textContent = step.tip; f.appendChi
 const howBody = document.createElement("div");
 const exprLine = document.createElement("div"); exprLine.innerHTML = "<b>代入の例</b><br>"; exprLine.appendChild(document.createTextNode(`${step.expression} ＝ ${step.answer} ${step.unit}`));
 const fmlLine = document.createElement("div"); fmlLine.style.marginTop = "6px"; fmlLine.innerHTML = "<b>公式</b><br>"; fmlLine.appendChild(document.createTextNode(step.formula));
-if(g.status === "wrong"){ howBody.appendChild(exprLine); howBody.appendChild(fmlLine); f.appendChild(howBody); }
-else {
 const tgl = document.createElement("button"); tgl.textContent = "解き方を見る"; tgl.style.cssText = "width:auto;padding:6px 14px;min-height:40px;font-size:14px;margin-top:6px";
 howBody.className = "hidden"; howBody.style.marginTop = "6px"; howBody.appendChild(fmlLine); howBody.appendChild(exprLine);
 tgl.addEventListener("click", ()=>{ howBody.classList.toggle("hidden"); tgl.textContent = howBody.classList.contains("hidden")? "解き方を見る": "解き方を閉じる"; });
 f.appendChild(tgl); f.appendChild(howBody);
-}
-if(g.status === "hold"){ const n = document.createElement("p"); n.textContent = "別の式なので正解回数は保留。式の例と見比べてね。"; f.appendChild(n); }
+const n = document.createElement("p"); n.textContent = "別の式なので正解回数は保留。式の例と見比べてね。"; f.appendChild(n);
 $("k-after").classList.remove("hidden");
-setCatPose($("k-cat"), g.status === "wrong" ? "think" : "cheer");
+setCatPose($("k-cat"), "cheer");
 });
 $("k-retry").addEventListener("click", ()=>openCalc(calcIdx));
 $("k-next").addEventListener("click", ()=>{ if(calcIdx < STEPS.length - 1) openCalc(calcIdx + 1); else show(lastTab); }); // 末尾では循環せず終了する
@@ -1557,19 +1674,34 @@ const reviewUI=(()=>{
    next.disabled=true;setTimeout(()=>next.disabled=false,400);next.scrollIntoView({block:'nearest'})
   }
   if(e.st){
-   const help=el(area,'details');el(help,'summary','公式と単位');el(help,'strong',e.st.formula);for(const s of e.st.symbols)el(help,'div',s.slice(0,3).join(' ・ '));
-   let x=el(area,'input');x.placeholder='計算式';x.setAttribute('aria-label','計算式');
-   let a=el(area,'input');a.placeholder='答えの数値';a.setAttribute('aria-label','答えの数値');
-   let u=el(area,'select');u.setAttribute('aria-label','単位');el(u,'option','単位を選ぶ').value='';for(let t of new Set(STEPS.map(s=>s.unit)))el(u,'option',t);
-   let msg=el(area,'div');btn(area,'答え合わせ',()=>{const g=QuizCore.gradeCalc(e.st,x.value,a.value,u.value);if(g.status==='invalid'){msg.textContent='式・数値・単位を確認してね';return}judge(g.status==='hold'?undefined:g.status==='correct',g,{expr:x.value,ans:a.value,unit:u.value})},'primary');
+   const buildCalcInputs=()=>{
+    const help=el(area,'details');el(help,'summary','公式と単位');el(help,'strong',e.st.formula);for(const s of e.st.symbols)el(help,'div',s.slice(0,3).join(' ・ '));
+    let x=el(area,'input');x.placeholder='計算式';x.setAttribute('aria-label','計算式');
+    let a=el(area,'input');a.placeholder='答えの数値';a.setAttribute('aria-label','答えの数値');
+    let u=el(area,'select');u.setAttribute('aria-label','単位');el(u,'option','単位を選ぶ').value='';for(let t of new Set(STEPS.map(s=>s.unit)))el(u,'option',t);
+    let msg=el(area,'div');
+    btn(area,'答え合わせ',()=>{
+     const g=QuizCore.gradeCalc(e.st,x.value,a.value,u.value);
+     if(g.status==='invalid'){msg.textContent='式・数値・単位を確認してね';return}
+     const inputs={expr:x.value,ans:a.value,unit:u.value};
+     if(g.status==='hold'){judge(undefined,g,inputs);return}
+     if(locked)return;locked=true;
+     QuizCore.recordCalcResult(state,e.st,g,inputs);persist();
+     const lastQ=count+1===queue.length, adv=()=>{count++;play()};
+     if(g.status==='correct'){wins.push(e);showCalcPop(`${inputs.expr} ＝ ${inputs.ans} ${inputs.unit}`,lastQ?'結果を見る':'次の問題',adv)}
+     else{miss.push(e);area.replaceChildren();buildCalcWrong(area,{step:e.st,g,inputs,problem:e.question,nextLabel:lastQ?'結果を見る':'次の問題',onRetry:()=>{locked=false;area.replaceChildren();buildCalcInputs()},onNext:adv})}
+    },'primary');
+    btn(area,'答えを確認する（採点なし）',()=>judge(null));
+   };
+   buildCalcInputs();
   }else if(e.type==='quiz'||e.type==='history'){
    let choices=e.q.choices.slice();for(let i=choices.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[choices[i],choices[j]]=[choices[j],choices[i]]}
    for(const t of choices){ const cb=btn(area,t,()=>judge(t===e.answer)); if(e.type==='history'){ cb.disabled=true; gateBtns.push(cb); } }
   }else{
    btn(area,'答えを見る',()=>{area.replaceChildren();el(area,'strong',e.answer,'rvans');btn(area,'答えを見ずに言えた',()=>judge(true),'primary');btn(area,'まだ覚えてない',()=>judge(false))},'primary');return
   }
-  const revealBtn=btn(area,'答えを確認する（採点なし）',()=>judge(null));
-  if(e.type==='history'){ revealBtn.disabled=true; gateBtns.push(revealBtn); }
+  if(!e.st){ const revealBtn=btn(area,'答えを確認する（採点なし）',()=>judge(null));
+  if(e.type==='history'){ revealBtn.disabled=true; gateBtns.push(revealBtn); } }
  }
  $('btn-review-start').onclick=()=>start(recommended(),'tab-review');
  $('btn-mistakes').onclick=$('btn-mistakes2').onclick=enter;
